@@ -28,7 +28,7 @@ try{cfg=JSON.parse(localStorage.getItem('oemf-enfant'))}catch(e){}
 const m=location.hash.slice(1).match(/^(fils|fille)\.((?:fils|fille)-[0-9a-f]+)\.(papa-[0-9a-f]+)$/);
 if(m){cfg={moi:m[1],mine:m[2],papa:m[3]};try{localStorage.setItem('oemf-enfant',JSON.stringify(cfg))}catch(e){};history.replaceState(null,'',location.pathname)}
 if(!cfg){$('setup').hidden=false}else{
-  $('main').hidden=false;
+  $('main').hidden=false;JOURNAL=cfg.mine+'-journal';
   const el=bloc(''), suivi=suivre(cfg.mine,'papa',el);
   const titre=(cfg.moi==='fils'?'Ton fils':'Ta fille')+' demande où tu es';
   $('go').onclick=async()=>{
@@ -37,7 +37,7 @@ if(!cfg){$('setup').hidden=false}else{
       await demande(cfg.papa,cfg.mine,cfg.moi,'papa',titre);
       el.status.textContent='Demande envoyée à papa. En attente de sa réponse…';
       suivi.start();
-    }catch(e){el.status.textContent="La demande n'est pas partie. Vérifie ta connexion et réessaie."}
+    }catch(e){el.status.textContent="La demande n'est pas partie.";oops("La demande n'est pas partie. Vérifie ta connexion et réessaie.",e)}
     setTimeout(()=>{$('go').disabled=false},15000);
   };
 }
