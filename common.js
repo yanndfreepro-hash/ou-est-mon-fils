@@ -14,7 +14,7 @@ function demande(cible,retour,qui,repondant,titre){
     actions:[
       {action:'view',label:"c'est OK",url:ROOT+'partage.html#to='+retour+'&moi='+repondant+'&de='+qui,clear:true},
       {action:'http',label:"c'est pô OK",url:NTFY+'/'+retour,method:'POST',
-       headers:{Title:"c'est pô OK",Tags:'no_entry,from-'+repondant},body:"c'est pô OK",clear:true}
+       headers:{Title:'=?UTF-8?B?'+btoa(unescape(encodeURIComponent("c'est pô OK")))+'?=',Tags:'no_entry,from-'+repondant},body:"c'est pô OK",clear:true}
     ]});
 }
 // Lit les réponses de "qui" sur le sujet "topic" (10 dernières minutes)

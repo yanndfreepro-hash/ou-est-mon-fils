@@ -30,7 +30,7 @@ if(/^((papa|fils|fille)-[0-9a-f]+\.?)+$/.test(h)){
 const kids=['fils','fille'].filter(k=>cfg&&cfg[k]);
 if(!cfg||!cfg.papa||!kids.length){$('setup').hidden=false}
 kids.forEach(k=>{
-  const label=k==='fils'?'Où est mon fils ?':'Où est ma fille ?';
+  const label=k==='fils'?'Où est mon fils\u00a0?':'Où est ma fille\u00a0?';
   const d=document.createElement('div');d.className='kid';
   d.innerHTML=`<button class="big ${k==='fille'?'blue':''}" id="${k}go">${label}</button>
   <div class="status" id="${k}status"></div>

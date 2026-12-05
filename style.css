@@ -17,3 +17,4 @@ small{color:var(--soft);display:block;text-align:center;margin-top:8px}
 .okb{background:var(--ok);color:#fff}
 .nob{background:var(--acc);color:#fff}
 .grey{background:var(--card);color:var(--ink)}
+#kids{width:100%;max-width:520px}
