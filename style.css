@@ -19,3 +19,4 @@ small{color:var(--soft);display:block;text-align:center;margin-top:8px}
 .grey{background:var(--card);color:var(--ink)}
 #kids{width:100%;max-width:520px}
 [hidden]{display:none!important}
+#errbox{position:sticky;top:0;z-index:9;width:100%;max-width:520px;background:#c0392b;color:#fff;padding:14px 16px;border-radius:14px;margin-bottom:16px;box-shadow:0 6px 20px #0008}#errbox b{display:block;font-size:18px}#errbox small{color:#fff;opacity:.9;text-align:left;word-break:break-word;margin:6px 0 10px}#errbox button{background:#fff;color:#c0392b;border:0;border-radius:10px;padding:8px 18px;font-weight:700;font-size:16px}

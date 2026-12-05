@@ -36,21 +36,21 @@ const DURATION=5*60*1000,EVERY=30*1000;
 let watch=null,timer=null,end=0,lastSent=0,last=null,lock=null,done=false;
 const ok=/^(papa|fils|fille)-[0-9a-f]+$/.test(to||'')&&['papa','fils','fille'].includes(moi);
 if(!ok){$('ask').hidden=true;info('Lien incomplet : ouvre-le depuis la notification.')}
-else{$('askt').textContent=de==='papa'?'Papa demande où tu es':(de==='fille'?'Ta fille':'Ton fils')+' demande où tu es'}
+else{JOURNAL=to+'-journal';$('askt').textContent=de==='papa'?'Papa demande où tu es':(de==='fille'?'Ta fille':'Ton fils')+' demande où tu es'}
 const MOI=QUI[moi];
-function send(o){return publish(Object.assign({topic:to},o,{tags:[].concat(o.tags||[],'from-'+moi)})).catch(()=>{})}
+function send(o){return publish(Object.assign({topic:to},o,{tags:[].concat(o.tags||[],'from-'+moi)})).catch(e=>{oops("Le message n'est pas parti. Vérifie ta connexion.",e)})}
 const refuse=async()=>{await annuler(to,seq);await send({title:'Niet, tu sauras pas où je suis',message:MOI+" a répondu : c'est pô OK",priority:4,tags:['no_entry']})};
 $('no').onclick=async()=>{await refuse();$('ask').hidden=true;info('Réponse envoyée. Tu peux fermer cette page.')};
 $('yes').onclick=()=>{
   annuler(to,seq);
-  if(!navigator.geolocation){info("Ce téléphone ne permet pas la localisation.");return}
+  if(!navigator.geolocation){oops("Ce téléphone ne permet pas la localisation.");return}
   info('Autorise la localisation quand le téléphone te le demande…');
   let started=false;
   watch=navigator.geolocation.watchPosition(pos=>{
     last=pos;
     if(!started){started=true;begin()}
     if(Date.now()-lastSent>=EVERY)push(false);
-  },e=>{if(!started){info("Localisation refusée ou indisponible.");refuse()}},
+  },e=>{if(!started){oops("Localisation refusée ou indisponible. Vérifie que la localisation est activée et autorisée pour Chrome.",'code '+e.code+' '+e.message);refuse()}},
   {enableHighAccuracy:true,maximumAge:10000,timeout:30000});
 };
 async function begin(){

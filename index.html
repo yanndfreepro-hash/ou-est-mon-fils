@@ -28,7 +28,7 @@ if(/^((papa|fils|fille)-[0-9a-f]+\.?)+$/.test(h)){
   history.replaceState(null,'',location.pathname);
 }
 const kids=['fils','fille'].filter(k=>cfg&&cfg[k]);
-if(!cfg||!cfg.papa||!kids.length){$('setup').hidden=false}
+if(!cfg||!cfg.papa||!kids.length){$('setup').hidden=false}else{JOURNAL=cfg.papa+'-journal'}
 kids.forEach(k=>{
   const label=k==='fils'?'Où est mon fils\u00a0?':'Où est ma fille\u00a0?';
   const d=document.createElement('div');d.className='kid';
@@ -44,7 +44,7 @@ kids.forEach(k=>{
       await demande(cfg[k],cfg.papa,'papa',k,'Papa demande où tu es');
       el.status.textContent='Demande envoyée. En attente de sa réponse… (alerte dans 2 minutes sans réponse)';
       suivi.start();
-    }catch(e){el.status.textContent="La demande n'est pas partie. Vérifie ta connexion et réessaie."}
+    }catch(e){el.status.textContent="La demande n'est pas partie.";oops("La demande n'est pas partie. Vérifie ta connexion et réessaie.",e)}
     setTimeout(()=>{$(k+'go').disabled=false},15000);
   };
 });

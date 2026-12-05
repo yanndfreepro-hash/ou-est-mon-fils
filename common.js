@@ -2,10 +2,44 @@
 const NTFY='https://ntfy.sh';
 const ROOT=new URL('./',document.currentScript.src).href; // racine du site
 const $=id=>document.getElementById(id);
+// Envoi avec 3 essais ; l'erreur garde le détail (code et réponse du serveur)
 async function publish(o){
-  const r=await fetch(NTFY,{method:'POST',body:JSON.stringify(o)});
-  if(!r.ok)throw new Error('ntfy');
+  let err;
+  for(let i=0;i<3;i++){
+    try{
+      const r=await fetch(NTFY,{method:'POST',body:JSON.stringify(o)});
+      if(r.ok)return;
+      err=new Error('ntfy '+r.status+' '+(await r.text().catch(()=>'')).slice(0,200));
+      if(r.status>=400&&r.status<500&&r.status!==429)break;
+    }catch(e){err=e}
+    await new Promise(r=>setTimeout(r,1500*(i+1)));
+  }
+  throw err;
 }
+// Messages d'erreur : restent affichés jusqu'à « Fermer » (même après avoir fermé l'appli)
+let JOURNAL=null; // sujet où les erreurs sont aussi notées pour le dépannage
+function oops(texte,e){
+  const detail=e?String(e&&e.message||e):'';
+  const quand=new Date().toLocaleString('fr-FR');
+  const err={texte,detail,quand,page:location.pathname.split('/').slice(-2).join('/')};
+  try{localStorage.setItem('oemf-err',JSON.stringify(err))}catch(x){}
+  montrerErreur(err);
+  if(JOURNAL)fetch(NTFY,{method:'POST',body:JSON.stringify({topic:JOURNAL,title:'Erreur : '+texte,
+    message:detail+' | '+err.page+' | '+navigator.userAgent,priority:1,tags:['warning']})}).catch(()=>{});
+}
+function montrerErreur(err){
+  let b=document.getElementById('errbox');
+  if(!b){b=document.createElement('div');b.id='errbox';document.body.prepend(b)}
+  b.innerHTML='';
+  const t=document.createElement('b');t.textContent='⚠️ '+err.texte;
+  const d=document.createElement('small');d.textContent=(err.detail?'Détail : '+err.detail+' · ':'')+err.quand;
+  const f=document.createElement('button');f.textContent='Fermer';
+  f.onclick=()=>{b.remove();try{localStorage.removeItem('oemf-err')}catch(x){}};
+  b.append(t,d,f);
+}
+window.addEventListener('error',e=>oops('Erreur dans l\'appli',e.message));
+window.addEventListener('unhandledrejection',e=>oops('Erreur dans l\'appli',e.reason));
+document.addEventListener('DOMContentLoaded',()=>{try{const e=JSON.parse(localStorage.getItem('oemf-err'));if(e)montrerErreur(e)}catch(x){}});
 const QUI={papa:'Papa',fils:'Ton fils',fille:'Ta fille'};
 const rid=()=>[...crypto.getRandomValues(new Uint8Array(6))].map(b=>b.toString(16).padStart(2,'0')).join('');
 // Demande de position envoyée à "cible" (sujet), réponses attendues sur "retour" (sujet).
