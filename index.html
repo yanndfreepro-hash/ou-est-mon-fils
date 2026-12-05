@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#0a2540">
 <title>Où est mon fils ?</title>
 <link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{--bg:#0a2540;--ink:#fff;--soft:#8fd3ff;--acc:#ff5c8a;--card:#12345a}
 *{box-sizing:border-box}
@@ -99,6 +101,7 @@ async function check(first){
   }catch(e){}
 }
 }
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
