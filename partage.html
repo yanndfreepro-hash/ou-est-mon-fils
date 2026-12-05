@@ -29,7 +29,7 @@
 // (ancien format accepté : #papa-…)
 const h=location.hash.slice(1);
 let p=new URLSearchParams(h);
-let to=p.get('to'),moi=p.get('moi'),de=p.get('de');
+let to=p.get('to'),moi=p.get('moi'),de=p.get('de'),seq=p.get('s'),non=p.get('non')==='1';
 if(!to&&/^papa-[0-9a-f]+$/.test(h)){to=h;moi='fils';de='papa'}
 const info=t=>{$('info').textContent=t};
 const DURATION=5*60*1000,EVERY=30*1000;
@@ -37,11 +37,12 @@ let watch=null,timer=null,end=0,lastSent=0,last=null,lock=null,done=false;
 const ok=/^(papa|fils|fille)-[0-9a-f]+$/.test(to||'')&&['papa','fils','fille'].includes(moi);
 if(!ok){$('ask').hidden=true;info('Lien incomplet : ouvre-le depuis la notification.')}
 else{$('askt').textContent=de==='papa'?'Papa demande où tu es':(de==='fille'?'Ta fille':'Ton fils')+' demande où tu es'}
-const QUI={papa:'Papa',fils:'Ton fils',fille:'Ta fille'}[moi];
+const MOI=QUI[moi];
 function send(o){return publish(Object.assign({topic:to},o,{tags:[].concat(o.tags||[],'from-'+moi)})).catch(()=>{})}
-const refuse=()=>send({title:"c'est pô OK",message:"c'est pô OK",tags:['no_entry']});
+const refuse=async()=>{await annuler(to,seq);await send({title:'Niet, tu sauras pas où je suis',message:MOI+" a répondu : c'est pô OK",priority:4,tags:['no_entry']})};
 $('no').onclick=async()=>{await refuse();$('ask').hidden=true;info('Réponse envoyée. Tu peux fermer cette page.')};
 $('yes').onclick=()=>{
+  annuler(to,seq);
   if(!navigator.geolocation){info("Ce téléphone ne permet pas la localisation.");return}
   info('Autorise la localisation quand le téléphone te le demande…');
   let started=false;
@@ -68,7 +69,7 @@ function push(first){
   lastSent=Date.now();
   const lat=last.coords.latitude.toFixed(5),lng=last.coords.longitude.toFixed(5);
   const url='https://www.google.com/maps?q='+lat+','+lng;
-  send({title:(first?QUI+' est ici':'Position mise à jour')+" (c'est OK)",
+  send({title:(first?MOI+' est ici':'Position mise à jour')+" (c'est OK)",
         message:'Précision environ '+Math.round(last.coords.accuracy)+' m',
         click:url,priority:first?4:1,tags:['round_pushpin'],
         actions:[{action:'view',label:'Ouvrir dans Google Maps',url}]});
@@ -81,6 +82,7 @@ function finish(){
   $('live').hidden=true;info('Partage terminé. Tu peux fermer cette page.');
 }
 $('stop').onclick=finish;
+if(ok&&non){$('ask').hidden=true;info('Envoi de ta réponse…');refuse().then(()=>info("Réponse envoyée : c'est pô OK. Tu peux fermer cette page."))}
 }
 </script>
 </body>

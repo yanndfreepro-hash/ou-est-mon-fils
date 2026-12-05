@@ -42,7 +42,7 @@ kids.forEach(k=>{
     $(k+'go').disabled=true;el.status.textContent='Envoi de la demande…';
     try{
       await demande(cfg[k],cfg.papa,'papa',k,'Papa demande où tu es');
-      el.status.textContent='Demande envoyée. En attente de sa réponse…';
+      el.status.textContent='Demande envoyée. En attente de sa réponse… (alerte dans 2 minutes sans réponse)';
       suivi.start();
     }catch(e){el.status.textContent="La demande n'est pas partie. Vérifie ta connexion et réessaie."}
     setTimeout(()=>{$(k+'go').disabled=false},15000);
