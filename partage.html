@@ -5,91 +5,74 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a2540">
 <title>Partager ma position</title>
-<style>
-:root{--bg:#0a2540;--ink:#fff;--soft:#8fd3ff;--acc:#ff5c8a;--card:#12345a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:32px 16px}
-h1{font-size:28px;margin:0 0 8px;text-align:center}
-p{text-align:center;max-width:380px;margin:0 0 28px}
-button{width:100%;max-width:340px;border:0;border-radius:14px;padding:18px;font-size:19px;font-weight:700;margin-bottom:14px;cursor:pointer}
-#yes{background:var(--acc);color:#fff}
-#no,#stop{background:var(--card);color:var(--ink)}
-#count{font-size:56px;font-weight:700;font-variant-numeric:tabular-nums;margin:10px 0}
-#info{color:var(--soft);text-align:center;min-height:1.5em;max-width:380px}
-</style>
+<link rel="stylesheet" href="style.css">
+<style>#count{font-size:56px;font-weight:700;font-variant-numeric:tabular-nums;margin:10px 0}p{text-align:center;max-width:380px;margin:0 0 28px}#info{color:var(--soft);text-align:center;min-height:1.5em;max-width:380px}section{width:100%;display:flex;flex-direction:column;align-items:center}</style>
 </head>
 <body>
 <section id="ask">
-  <h1>Papa demande où tu es</h1>
-  <p>Si tu acceptes, il verra ta position sur Google Maps pendant 5 minutes, puis ça s'arrête tout seul.</p>
-  <button id="yes">Partager 5 minutes</button>
-  <button id="no">Pas maintenant</button>
+  <h1 id="askt">On demande où tu es</h1>
+  <p>Si tu dis « c'est OK », ta position sera visible sur Google Maps pendant 5 minutes, puis ça s'arrête tout seul.</p>
+  <button class="wide okb" id="yes">c'est OK</button>
+  <button class="wide nob" id="no">c'est pô OK</button>
 </section>
 <section id="live" hidden style="text-align:center">
   <h1>Position partagée</h1>
   <div id="count">5:00</div>
   <p>Laisse cette page ouverte jusqu'à la fin.</p>
-  <button id="stop">Arrêter maintenant</button>
+  <button class="wide grey" id="stop">Arrêter maintenant</button>
 </section>
 <div id="info"></div>
+<script src="common.js"></script>
 <script>
 {
-const NTFY='https://ntfy.sh';
-const papa=location.hash.slice(1);
-const $=id=>document.getElementById(id);
+// Lien : #to=<sujet du demandeur>&moi=<fils|fille|papa>&de=<papa|fils|fille>
+// (ancien format accepté : #papa-…)
+const h=location.hash.slice(1);
+let p=new URLSearchParams(h);
+let to=p.get('to'),moi=p.get('moi'),de=p.get('de');
+if(!to&&/^papa-[0-9a-f]+$/.test(h)){to=h;moi='fils';de='papa'}
 const info=t=>{$('info').textContent=t};
-const DURATION=5*60*1000, EVERY=30*1000;
+const DURATION=5*60*1000,EVERY=30*1000;
 let watch=null,timer=null,end=0,lastSent=0,last=null,lock=null,done=false;
-
-if(!/^papa-[0-9a-f]+$/.test(papa)){$('ask').hidden=true;info('Lien incomplet : ouvre-le depuis la notification.')}
-
-async function send(o){
-  try{await fetch(NTFY,{method:'POST',body:JSON.stringify(Object.assign({topic:papa},o))})}catch(e){}
-}
-
-$('no').onclick=async()=>{
-  await send({title:'Pas maintenant',message:'Je peux pas te le dire maintenant'});
-  $('ask').hidden=true;info('Message envoyé à Papa. Tu peux fermer cette page.');
-};
-
+const ok=/^(papa|fils|fille)-[0-9a-f]+$/.test(to||'')&&['papa','fils','fille'].includes(moi);
+if(!ok){$('ask').hidden=true;info('Lien incomplet : ouvre-le depuis la notification.')}
+else{$('askt').textContent=de==='papa'?'Papa demande où tu es':(de==='fille'?'Ta fille':'Ton fils')+' demande où tu es'}
+const QUI={papa:'Papa',fils:'Ton fils',fille:'Ta fille'}[moi];
+function send(o){return publish(Object.assign({topic:to},o,{tags:[].concat(o.tags||[],'from-'+moi)})).catch(()=>{})}
+const refuse=()=>send({title:"c'est pô OK",message:"c'est pô OK",tags:['no_entry']});
+$('no').onclick=async()=>{await refuse();$('ask').hidden=true;info('Réponse envoyée. Tu peux fermer cette page.')};
 $('yes').onclick=()=>{
   if(!navigator.geolocation){info("Ce téléphone ne permet pas la localisation.");return}
   info('Autorise la localisation quand le téléphone te le demande…');
   let started=false;
-  watch=navigator.geolocation.watchPosition(p=>{
-    last=p;
+  watch=navigator.geolocation.watchPosition(pos=>{
+    last=pos;
     if(!started){started=true;begin()}
     if(Date.now()-lastSent>=EVERY)push(false);
-  },e=>{
-    if(!started){info("Localisation refusée ou indisponible.");send({title:'Pas maintenant',message:"Je peux pas te le dire maintenant"});}
-  },{enableHighAccuracy:true,maximumAge:10000,timeout:30000});
+  },e=>{if(!started){info("Localisation refusée ou indisponible.");refuse()}},
+  {enableHighAccuracy:true,maximumAge:10000,timeout:30000});
 };
-
 async function begin(){
   $('ask').hidden=true;$('live').hidden=false;info('');
   end=Date.now()+DURATION;
   try{lock=await navigator.wakeLock.request('screen')}catch(e){}
   push(true);
   timer=setInterval(()=>{
-    const left=Math.max(0,end-Date.now());
-    const s=Math.ceil(left/1000);
+    const left=Math.max(0,end-Date.now()),s=Math.ceil(left/1000);
     $('count').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
     if(left<=0)finish();
   },500);
 }
-
-function push(firstOne){
+function push(first){
   if(!last||done)return;
   lastSent=Date.now();
   const lat=last.coords.latitude.toFixed(5),lng=last.coords.longitude.toFixed(5);
-  const acc=Math.round(last.coords.accuracy);
   const url='https://www.google.com/maps?q='+lat+','+lng;
-  send({title:firstOne?'Il est ici':'Position mise à jour',
-        message:'Précision environ '+acc+' m',
-        click:url,priority:firstOne?4:1,tags:['round_pushpin'],
+  send({title:(first?QUI+' est ici':'Position mise à jour')+" (c'est OK)",
+        message:'Précision environ '+Math.round(last.coords.accuracy)+' m',
+        click:url,priority:first?4:1,tags:['round_pushpin'],
         actions:[{action:'view',label:'Ouvrir dans Google Maps',url}]});
 }
-
 function finish(){
   if(done)return;done=true;
   clearInterval(timer);if(watch!==null)navigator.geolocation.clearWatch(watch);

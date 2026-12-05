@@ -4,104 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a2540">
-<title>Où est mon fils ?</title>
+<title>Où êtes-vous ?</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
-<style>
-:root{--bg:#0a2540;--ink:#fff;--soft:#8fd3ff;--acc:#ff5c8a;--card:#12345a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,Roboto,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:24px 16px 40px}
-h1{font-size:30px;margin:8px 0 24px;text-align:center}
-#go{width:220px;height:220px;border-radius:50%;border:0;background:var(--acc);color:#fff;font-size:24px;font-weight:700;box-shadow:0 10px 0 #b8325c,0 20px 40px #0008;cursor:pointer}
-#go:active{transform:translateY(6px);box-shadow:0 4px 0 #b8325c}
-#go:disabled{opacity:.6}
-#status{margin:28px 0 12px;text-align:center;font-size:19px;min-height:2em;max-width:420px}
-#mapbox{width:100%;max-width:520px;display:none}
-iframe{width:100%;height:320px;border:0;border-radius:14px;background:var(--card)}
-.btn{display:block;text-align:center;background:var(--soft);color:#0a2540;font-weight:700;text-decoration:none;padding:14px;border-radius:12px;margin-top:12px}
-small{color:var(--soft);display:block;text-align:center;margin-top:8px}
-#setup{background:var(--card);padding:18px;border-radius:14px;max-width:420px}
-</style>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>Où est mon fils ?</h1>
-<div id="setup" hidden>Cette page n'est pas encore configurée. Ouvre-la avec le lien complet que Claude t'a donné (celui qui contient un #).</div>
-<button id="go" hidden>Où es-tu ?</button>
-<div id="status"></div>
-<div id="mapbox">
-  <iframe id="map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
-  <a id="gmaps" class="btn" target="_blank" rel="noopener">Ouvrir dans Google Maps</a>
-  <small id="when"></small>
-</div>
+<h1>Où êtes-vous ?</h1>
+<div id="setup" class="note" hidden>Cette page n'est pas encore configurée. Ouvre-la avec le lien complet que Claude t'a donné (celui qui contient un #).</div>
+<div id="kids"></div>
+<script src="common.js"></script>
 <script>
 {
-const NTFY='https://ntfy.sh';
-const SITE=location.href.replace(/[#?].*$/,'').replace(/index\.html$/,'');
-// Canaux secrets : passés une fois dans le lien (#fils.papa), puis gardés sur ce téléphone
+// Codes secrets passés une fois dans le lien (#papa-….fils-….fille-…), puis gardés sur ce téléphone
 let cfg=null;
+try{cfg=JSON.parse(localStorage.getItem('oemf'))}catch(e){}
 const h=location.hash.slice(1);
-if(/^fils-[0-9a-f]+\.papa-[0-9a-f]+$/.test(h)){cfg={fils:h.split('.')[0],papa:h.split('.')[1]};try{localStorage.setItem('oemf',JSON.stringify(cfg))}catch(e){}}
-else{try{cfg=JSON.parse(localStorage.getItem('oemf'))}catch(e){}}
-
-const $=id=>document.getElementById(id);
-const status=t=>{$('status').textContent=t};
-let polling=null,askedAt=0,lastId=null;
-
-if(!cfg){$('setup').hidden=false}else{$('go').hidden=false;check(true)}
-
-$('go').onclick=async()=>{
-  $('go').disabled=true;status('Envoi de la demande…');
-  askedAt=Date.now();
-  try{
-    const r=await fetch(NTFY,{method:'POST',body:JSON.stringify({
-      topic:cfg.fils,
-      title:'Papa demande où tu es',
-      message:'Tu veux bien partager ta position 5 minutes ?',
-      priority:5,tags:['round_pushpin'],
-      actions:[
-        {action:'view',label:'Partager 5 min',url:SITE+'partage.html#'+cfg.papa,clear:true},
-        {action:'http',label:'Pas maintenant',url:NTFY+'/'+cfg.papa,method:'POST',
-         headers:{Title:'Pas maintenant'},body:'Je peux pas te le dire maintenant',clear:true}
-      ]})});
-    if(!r.ok)throw 0;
-    status('Demande envoyée. En attente de sa réponse…');
-    startPolling();
-  }catch(e){status("La demande n'est pas partie. Vérifie ta connexion et réessaie.")}
-  setTimeout(()=>{$('go').disabled=false},15000);
-};
-
-function startPolling(){
-  clearInterval(polling);
-  polling=setInterval(()=>check(false),5000);
-  setTimeout(()=>clearInterval(polling),7*60*1000);
+if(/^((papa|fils|fille)-[0-9a-f]+\.?)+$/.test(h)){
+  cfg=Object.assign({},cfg||{});
+  h.split('.').filter(Boolean).forEach(p=>{cfg[p.split('-')[0]]=p});
+  try{localStorage.setItem('oemf',JSON.stringify(cfg))}catch(e){}
+  history.replaceState(null,'',location.pathname);
 }
-
-async function check(first){
-  try{
-    const r=await fetch(NTFY+'/'+cfg.papa+'/json?poll=1&since=10m');
-    const txt=await r.text();
-    const msgs=txt.trim().split('\n').filter(Boolean).map(l=>JSON.parse(l)).filter(m=>m.event==='message');
-    if(!msgs.length){if(first)status('');return}
-    const m=msgs[msgs.length-1];
-    if(m.id===lastId)return;lastId=m.id;
-    const t=new Date(m.time*1000).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
-    if(m.click&&/^https:\/\/www\.google\.com\/maps\?q=-?[\d.]+,-?[\d.]+$/.test(m.click)){
-      const q=m.click.split('q=')[1];
-      status(m.title||'Position reçue');
-      $('mapbox').style.display='block';
-      const src='https://maps.google.com/maps?q='+q+'&z=16&output=embed';
-      if($('map').src!==src)$('map').src=src;
-      $('gmaps').href=m.click;
-      $('when').textContent='Dernière position : '+t+(m.message?' · '+m.message:'');
-    }else{
-      status((m.message||m.title||'')+' ('+t+')');
-      if(/terminé|maintenant/i.test(m.message||'')&&!first)clearInterval(polling);
-    }
-  }catch(e){}
+const kids=['fils','fille'].filter(k=>cfg&&cfg[k]);
+if(!cfg||!cfg.papa||!kids.length){$('setup').hidden=false}
+kids.forEach(k=>{
+  const label=k==='fils'?'Où est mon fils ?':'Où est ma fille ?';
+  const d=document.createElement('div');d.className='kid';
+  d.innerHTML=`<button class="big ${k==='fille'?'blue':''}" id="${k}go">${label}</button>
+  <div class="status" id="${k}status"></div>
+  <div class="mapbox" id="${k}mapbox"><iframe id="${k}map" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+  <a id="${k}gmaps" class="btn" target="_blank" rel="noopener">Ouvrir dans Google Maps</a><small id="${k}when"></small></div>`;
+  $('kids').appendChild(d);
+  const el=bloc(k), suivi=suivre(cfg.papa,k,el);
+  $(k+'go').onclick=async()=>{
+    $(k+'go').disabled=true;el.status.textContent='Envoi de la demande…';
+    try{
+      await demande(cfg[k],cfg.papa,'papa',k,'Papa demande où tu es');
+      el.status.textContent='Demande envoyée. En attente de sa réponse…';
+      suivi.start();
+    }catch(e){el.status.textContent="La demande n'est pas partie. Vérifie ta connexion et réessaie."}
+    setTimeout(()=>{$(k+'go').disabled=false},15000);
+  };
+});
 }
-}
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
 </html>
