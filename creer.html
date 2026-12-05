@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0a2540">
+<title>Créer ma famille</title>
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="style.css">
+<style>
+.card{background:var(--card);border-radius:14px;padding:16px;margin:0 0 16px;width:100%;max-width:520px}
+.card h2{font-size:19px;margin:0 0 8px}
+.link{white-space:pre-line;word-break:break-all;font-size:14px;color:var(--soft);margin:8px 0}
+code{background:#0a2540;padding:2px 6px;border-radius:6px}
+label{display:block;font-size:19px;margin:8px 0}
+input[type=checkbox]{width:22px;height:22px;vertical-align:middle;margin-right:8px}
+.small{padding:12px;font-size:17px;margin:8px 0 0}
+p{max-width:520px}
+</style>
+</head>
+<body>
+<h1>Créer ma famille</h1>
+<div id="start" class="card">
+  <p>Cette page crée des codes secrets rien que pour ta famille. Ils sont fabriqués sur ce téléphone et ne sont envoyés nulle part.</p>
+  <label><input type="checkbox" id="cfils" checked>J'ai un fils</label>
+  <label><input type="checkbox" id="cfille" checked>J'ai une fille</label>
+  <button class="wide okb" id="make">Créer mes codes</button>
+</div>
+<div id="out" hidden></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const ROOT=new URL('./',location.href).href;
+const hex=()=>[...crypto.getRandomValues(new Uint8Array(8))].map(b=>b.toString(16).padStart(2,'0')).join('');
+function card(titre,texte){
+  const d=document.createElement('div');d.className='card';
+  const h=document.createElement('h2');h.textContent=titre;d.appendChild(h);
+  const p=document.createElement('div');p.className='link';p.textContent=texte;d.appendChild(p);
+  const b=document.createElement('button');b.className='wide grey small';
+  b.textContent=navigator.share?'Envoyer':'Copier';
+  b.onclick=async()=>{
+    try{if(navigator.share)await navigator.share({text:texte});else{await navigator.clipboard.writeText(texte);b.textContent='Copié'}}catch(e){}
+  };
+  d.appendChild(b);$('out').appendChild(d);
+}
+$('make').onclick=()=>{
+  const kids=['fils','fille'].filter(k=>$('c'+k).checked);
+  if(!kids.length)return;
+  const c={papa:'papa-'+hex()};kids.forEach(k=>c[k]=k+'-'+hex());
+  $('start').hidden=true;$('out').hidden=false;
+  const intro=document.createElement('p');
+  intro.textContent="Voici tes codes. Garde cette page ouverte le temps de tout envoyer : si tu la fermes, il faudra recommencer (et renvoyer de nouveaux liens à tout le monde). Envoie chaque message en privé seulement.";
+  $('out').appendChild(intro);
+  const lienPapa=ROOT+'#'+['papa'].concat(kids).map(k=>c[k]).join('.');
+  card('1. Pour toi (le parent)',
+    "1) Installe l'appli gratuite ntfy, appuie sur +, tape "+c.papa+" puis « S'abonner », et autorise les notifications.\n"+
+    "2) Ouvre ce lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil » → Installer : "+lienPapa);
+  kids.forEach((k,i)=>{
+    card((i+2)+'. Pour '+(k==='fils'?'ton fils':'ta fille'),
+      "1) Installe l'appli gratuite ntfy, appuie sur +, tape "+c[k]+" puis « S'abonner », et autorise les notifications.\n"+
+      "2) Ouvre ce lien dans Chrome, puis menu ⋮ → « Ajouter à l'écran d'accueil » → Installer : "+ROOT+'enfant/#'+k+'.'+c[k]+'.'+c.papa);
+  });
+};
+}
+</script>
+</body>
+</html>
